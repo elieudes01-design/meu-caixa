@@ -440,7 +440,10 @@ body{background-color:var(--bgc)!important;background-image:radial-gradient(900p
 <div class="ov" id="ovParc">
   <form class="sheet" id="formParc">
     <h2 id="parcTit">Paguei a parcela</h2>
-    <label for="pcData">Dia que pagou</label><input id="pcData" type="date" required>
+    <div class="two">
+      <div><label for="pcValor">Quanto pagou (R$)</label><input id="pcValor" inputmode="decimal" required></div>
+      <div><label for="pcData">Dia que pagou</label><input id="pcData" type="date" required></div>
+    </div>
     <div class="seg" id="qSeg"><label><input type="radio" name="qOri" value="c" checked><span>Em conta</span></label><label><input type="radio" name="qOri" value="d"><span>Em dinheiro</span></label></div>
     <div class="prev" id="parcPrev"></div>
     <div class="acts"><button type="button" class="b2" id="parcCancel">Cancelar</button><button class="b1">Salvar</button></div>
@@ -649,13 +652,23 @@ $('lista').addEventListener('click',e=>{
 let parcCtx=null;
 function abrirParc(c,i){if(i<0)return;const p=c.parcs[i];parcCtx={c,i};
   $('parcTit').textContent=(p.pago?'Parcela paga · ':'Paguei a parcela · ')+(i+1)+'ª de '+c.parcs.length;
-  $('parcPrev').textContent=c.nome+' · '+nomeMes(p.mes)+' · '+brl(p.v);
-  $('pcData').value=p.pago||hojeStr();document.querySelector('input[name=qOri][value='+(p.o==='d'?'d':'c')+']').checked=true;
+  $('parcPrev').dataset.base=c.nome+' · '+nomeMes(p.mes)+' · parcela de '+brl(p.v);
+  $('pcData').value=p.pago||hojeStr();$('pcValor').value=fmt(p.v);parcPrevVal();document.querySelector('input[name=qOri][value='+(p.o==='d'?'d':'c')+']').checked=true;
   $('parcDesBox').hidden=!p.pago;$('ovParc').classList.add('on')}
+function parcPrevVal(){if(!parcCtx)return;const {c,i}=parcCtx,p=c.parcs[i],v=r2(num($('pcValor').value)||0),dif=r2(v-p.v);
+  const prox=c.parcs.slice(i+1).find(q=>!q.pago);
+  $('parcPrev').textContent=$('parcPrev').dataset.base+(dif<0&&v>0?'. Faltaram '+brl(-dif)+', que vão para '+(prox?'a parcela de '+nomeMes(prox.mes):'uma parcela nova no mês seguinte')+'.':dif>0?'. Sobraram '+brl(dif)+', que descontam das próximas parcelas.':'')}
+$('pcValor').oninput=parcPrevVal;
 $('parcCancel').onclick=()=>$('ovParc').classList.remove('on');
 $('formParc').addEventListener('submit',e=>{e.preventDefault();const {c,i}=parcCtx,p=c.parcs[i],old={pago:p.pago,o:p.o,ts:p.ts};
+  const vp=r2(num($('pcValor').value)||0);if(!(vp>0)){$('parcPrev').textContent='Digite quanto pagou';return}
+  const antes=JSON.parse(JSON.stringify(c.parcs));let dif=r2(vp-p.v);p.v=vp;
+  if(dif<0){const q=c.parcs.slice(i+1).find(q=>!q.pago);if(q)q.v=r2(q.v-dif);else c.parcs.push({mes:somaMes(c.parcs[c.parcs.length-1].mes,1),v:-dif,pago:null})}
+  else if(dif>0){for(const q of c.parcs.slice(i+1)){if(dif<=0)break;if(q.pago)continue;const t=Math.min(q.v,dif);q.v=r2(q.v-t);dif=r2(dif-t)}
+    c.parcs=c.parcs.filter((q,j)=>j<=i||q.pago||q.v>0);}
+  const ref=c.parcs.indexOf(p);
   const dt=$('pcData').value||hojeStr();p.pago=dt;p.o=ori('q');p.ts=dt===hojeStr()?(old.pago===dt&&old.ts?old.ts:Date.now()):Date.parse(dt+'T12:00:00');exemplo=false;
-  $('ovParc').classList.remove('on');toast((old.pago?'Data alterada: ':'Pago em ')+dm(dt),()=>Object.assign(p,old));salvar();render()});
+  $('ovParc').classList.remove('on');toast((old.pago?'Parcela alterada: ':'Pago ')+brl(vp)+' em '+dm(dt),()=>{c.parcs=antes});salvar();render()});
 $('parcDes').onclick=()=>{const {c,i}=parcCtx,p=c.parcs[i],old={pago:p.pago,o:p.o,ts:p.ts};p.pago=null;$('ovParc').classList.remove('on');toast('Pagamento desmarcado',()=>Object.assign(p,old));salvar();render()};
 let paraApagar=null;
 $('delNo').onclick=()=>$('ovDel').classList.remove('on');
