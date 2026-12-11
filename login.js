@@ -1,6 +1,6 @@
 // Login (Google e e-mail) e sincronização dos dados com o Firebase
 (function(){
-  const CHAVES=['minhasDividas.v1','minhasDividas.gastos','minhasDividas.ganhos','minhasDividas.cartaoCompras','minhasDividas.cartao'];
+  const CHAVES=['meuCaixa.tema','minhasDividas.v1','minhasDividas.gastos','minhasDividas.ganhos','minhasDividas.cartaoCompras','minhasDividas.cartao'];
   const $=id=>document.getElementById(id);
   const msg=(t,ok)=>{$('lMsg').textContent=t||'';$('lMsg').classList.toggle('ok',!!ok)};
   firebase.initializeApp(firebaseConfig);
@@ -40,9 +40,9 @@
     msg('Carregando suas contas...',true);
     docRef=db.collection('usuarios').doc(u.uid);
     try{const snap=await docRef.get();const d=snap.exists&&snap.data().dados||{};
-      CHAVES.forEach(k=>{const v=d[k.replace(/\./g,'_')];try{if(v!=null)setOrig.call(localStorage,k,v);else localStorage.removeItem(k)}catch(e){}});
+      CHAVES.forEach(k=>{const v=d[k.replace(/\./g,'_')];if(k==='meuCaixa.tema'&&v){if(v==='padrao')delete document.documentElement.dataset.tema;else document.documentElement.dataset.tema=v}try{if(v!=null)setOrig.call(localStorage,k,v);else localStorage.removeItem(k)}catch(e){}});
     }catch(e){msg('Não consegui carregar da nuvem. Usando o que está neste aparelho.')}
-    $('usrNome').textContent=u.displayName||u.email||'';$('usr').hidden=false;$('login').hidden=true;
+    $('usrNome').textContent=(u.displayName?u.displayName+' · ':'')+(u.email||'');$('login').hidden=true;
     if(!iniciado){iniciado=true;iniciarApp()}
     fecharSplash();
   });
